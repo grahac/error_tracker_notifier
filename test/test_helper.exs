@@ -24,5 +24,18 @@ defmodule ErrorTrackerNotifier.TestHelpers.MockMailer do
   end
 end
 
+defmodule ErrorTrackerNotifier.TestHelpers do
+  # The previous test's notifier may already be exiting, so wait for it to be
+  # gone rather than calling GenServer.stop/1, which exits if it dies first.
+  def stop_notifier do
+    if pid = Process.whereis(ErrorTrackerNotifier) do
+      ref = Process.monitor(pid)
+      Process.unlink(pid)
+      Process.exit(pid, :kill)
+      receive do: ({:DOWN, ^ref, _, _, _} -> :ok)
+    end
+  end
+end
+
 # Create test directories if needed
 File.mkdir_p!("test/support")

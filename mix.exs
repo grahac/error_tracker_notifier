@@ -4,7 +4,7 @@ defmodule ErrorTrackerNotifier.MixProject do
   def project do
     [
       app: :error_tracker_notifier,
-      version: "0.3.0",
+      version: "0.4.0",
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
@@ -28,7 +28,7 @@ defmodule ErrorTrackerNotifier.MixProject do
       {:error_tracker, "~> 0.5"},
       {:telemetry, "~> 1.0"},
       {:jason, "~> 1.4"},
-      {:httpoison, "~> 3.0"},
+      {:req, "~> 0.5"},
       {:ex_doc, "~> 0.40", only: :dev, runtime: false}
     ]
   end

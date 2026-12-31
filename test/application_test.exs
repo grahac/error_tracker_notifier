@@ -26,10 +26,7 @@ defmodule ErrorTrackerNotifier.ApplicationTest do
     test "can be started" do
       # Test explicitly starting the application module
       # First, ensure the GenServer is not running
-      if pid = Process.whereis(ErrorTrackerNotifier) do
-        GenServer.stop(pid)
-        Process.sleep(100)
-      end
+      ErrorTrackerNotifier.TestHelpers.stop_notifier()
 
       # Now start it using the application module
       {:ok, pid} = ErrorTrackerNotifier.Application.start(:normal, [])
@@ -51,10 +48,7 @@ defmodule ErrorTrackerNotifier.ApplicationTest do
       ]
 
       # First stop any existing process
-      if pid = Process.whereis(ErrorTrackerNotifier) do
-        GenServer.stop(pid)
-        Process.sleep(100)
-      end
+      ErrorTrackerNotifier.TestHelpers.stop_notifier()
 
       # Start a test supervisor
       {:ok, sup_pid} = Supervisor.start_link(children, strategy: :one_for_one)

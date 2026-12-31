@@ -4,6 +4,7 @@ defmodule ErrorTrackerNotifier.Discord do
   """
 
   require Logger
+  alias ErrorTrackerNotifier.HTTP
   alias ErrorTrackerNotifier.UrlHelper
   alias ErrorTrackerNotifier.StackTraceFormatter
 
@@ -40,7 +41,7 @@ defmodule ErrorTrackerNotifier.Discord do
       # Build the message payload
       fields =
         [
-          %{name: "Error ID", value: occurrence.error_id, inline: true},
+          %{name: "Error ID", value: to_string(occurrence.error_id), inline: true},
           %{
             name: "Reason",
             value: truncate_message(occurrence.reason || "Unknown"),
@@ -62,7 +63,7 @@ defmodule ErrorTrackerNotifier.Discord do
             title: "[#{app_name}] #{header_txt}",
             # Indigo color
             color: 0x4F46E5,
-            description: "Error: #{error_name}",
+            description: "Error: #{truncate_message(error_name)}",
             fields: fields,
             url: error_url,
             footer: %{
@@ -86,22 +87,15 @@ defmodule ErrorTrackerNotifier.Discord do
   end
 
   defp send_discord_webhook(webhook_url, payload) do
-    headers = [
-      {"Content-Type", "application/json"}
-    ]
-
-    payload_json = Jason.encode!(payload)
-
-    # Use HTTPoison to send the webhook
-    case HTTPoison.post(webhook_url, payload_json, headers) do
-      {:ok, %{status_code: status}} when status in 200..299 ->
+    case HTTP.post_json(webhook_url, payload) do
+      {:ok, %{status: status}} when status in 200..299 ->
         {:ok, status}
 
-      {:ok, %{status_code: status, body: body}} ->
+      {:ok, %{status: status, body: body}} ->
         {:error, "Discord API error: #{status}, #{body}"}
 
-      {:error, %{reason: reason}} ->
-        {:error, "HTTP request failed: #{inspect(reason)}"}
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

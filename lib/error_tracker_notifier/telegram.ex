@@ -4,6 +4,7 @@ defmodule ErrorTrackerNotifier.Telegram do
   """
 
   require Logger
+  alias ErrorTrackerNotifier.HTTP
   alias ErrorTrackerNotifier.UrlHelper
 
   @telegram_api_base "https://api.telegram.org"
@@ -73,10 +74,6 @@ defmodule ErrorTrackerNotifier.Telegram do
   defp send_telegram_message(bot_token, chat_id, message) do
     url = "#{@telegram_api_base}/bot#{bot_token}/sendMessage"
 
-    headers = [
-      {"Content-Type", "application/json"}
-    ]
-
     payload = %{
       chat_id: chat_id,
       text: message,
@@ -84,11 +81,8 @@ defmodule ErrorTrackerNotifier.Telegram do
       disable_web_page_preview: true
     }
 
-    payload_json = Jason.encode!(payload)
-
-    # Use HTTPoison to send the message
-    case HTTPoison.post(url, payload_json, headers) do
-      {:ok, %{status_code: status, body: body}} when status in 200..299 ->
+    case HTTP.post_json(url, payload) do
+      {:ok, %{status: status, body: body}} when status in 200..299 ->
         # Parse response to check for Telegram API errors
         case Jason.decode(body) do
           {:ok, %{"ok" => true}} ->
@@ -104,11 +98,11 @@ defmodule ErrorTrackerNotifier.Telegram do
             {:ok, status}
         end
 
-      {:ok, %{status_code: status, body: body}} ->
+      {:ok, %{status: status, body: body}} ->
         {:error, "Telegram API HTTP error: #{status}, #{body}"}
 
-      {:error, %{reason: reason}} ->
-        {:error, "HTTP request failed: #{inspect(reason)}"}
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

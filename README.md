@@ -15,7 +15,7 @@ The package can be installed by adding `error_tracker_notifier` to your list of 
 ```elixir
 def deps do
   [
-    {:error_tracker_notifier, "~> 0.2"}
+    {:error_tracker_notifier, "~> 0.4"}
   ]
 end
 ```
@@ -191,6 +191,15 @@ To set up a Discord webhook for error notifications:
 
 ErrorTrackerNotifier listens for telemetry events from the ErrorTracker library and sends notifications when new errors occur. It handles both new errors and new occurrences of existing errors, and implements throttling to prevent notification fatigue.
 
+### Retries
+
+If a send fails, only that channel is retried, after 5 seconds, 30 seconds and 2 minutes. Pending retries are held in memory, so they are lost if the app restarts. To change the waits (in milliseconds), or turn retries off with `[]`:
+
+```elixir
+config :error_tracker_notifier,
+  retry_delays: [5_000, 30_000, 120_000]
+```
+
 ### Email Notifications
 
 The notification emails include:
@@ -227,7 +236,7 @@ For email notifications:
 - `swoosh` for email delivery
 
 For Discord and Telegram notifications:
-- `httpoison` for making HTTP requests to Discord/Telegram APIs
+- `req` for making HTTP requests to Discord/Telegram APIs
 - `jason` for JSON encoding
 
 ## Documentation
