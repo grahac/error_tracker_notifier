@@ -62,6 +62,9 @@ defmodule ErrorTrackerNotifier do
   # Cleanup old entries every 5 minutes
   @cleanup_interval :timer.minutes(5)
 
+  # Waits before the 2nd, 3rd and 4th attempts at a failed send
+  @default_retry_delays [:timer.seconds(5), :timer.seconds(30), :timer.minutes(2)]
+
   # Client API
 
   @doc """
@@ -220,6 +223,11 @@ defmodule ErrorTrackerNotifier do
             {:noreply, state}
         end
 
+      # Handle a scheduled retry of a failed send
+      {:retry, type, occurrence, header, delays} ->
+        deliver(type, occurrence, header, delays)
+        {:noreply, state}
+
       # Handle unexpected messages
       unexpected ->
         Logger.debug("Unexpected message received: #{inspect(unexpected)}")
@@ -229,6 +237,8 @@ defmodule ErrorTrackerNotifier do
 
   # Public telemetry event handler for Telemetry to call
   @doc false
+  def handle_telemetry_event(_event_name, _measurements, %{muted: true}, _config), do: :ok
+
   def handle_telemetry_event(event_name, measurements, metadata, config) do
     # Forward telemetry events to the GenServer process
     case Process.whereis(__MODULE__) do
@@ -387,26 +397,59 @@ defmodule ErrorTrackerNotifier do
     header_with_count = format_header_with_count(header_txt, count)
 
     Enum.map(notification_types, fn type ->
-      case type do
-        :email ->
-          Email.send_occurrence_notification(occurrence, header_with_count, config_app_name())
-
-        :discord ->
-          Discord.send_occurrence_notification(occurrence, header_with_count, config_app_name())
-
-        :telegram ->
-          Telegram.send_occurrence_notification(occurrence, header_with_count, config_app_name())
-
-        :test ->
-          # Special case for tests - don't actually send notifications
-          Logger.debug("Test notification for error #{occurrence.error_id}")
-          {:ok, :test_notification_sent}
-
-        _ ->
-          Logger.error("Unknown notification type: #{type}")
-          {:error, :unknown_notification_type}
-      end
+      deliver(type, occurrence, header_with_count, retry_delays())
     end)
+  end
+
+  # Send to one channel, scheduling a retry of only that channel if it fails.
+  # `delays` holds the waits (in ms) for the attempts still remaining.
+  defp deliver(type, occurrence, header, delays) do
+    result = send_notification(type, occurrence, header)
+
+    case {result, delays} do
+      {{:error, _reason}, [delay | rest]} ->
+        Process.send_after(self(), {:retry, type, occurrence, header, rest}, delay)
+
+      {{:error, _reason}, []} ->
+        Logger.error("Giving up on #{type} notification for error #{occurrence.error_id}")
+
+      _ ->
+        :ok
+    end
+
+    result
+  end
+
+  # A raising mailer counts as a failed send, so it is retried and cannot stop
+  # the other channels from being tried.
+  defp send_notification(type, occurrence, header) do
+    case type do
+      :email ->
+        Email.send_occurrence_notification(occurrence, header, config_app_name())
+
+      :discord ->
+        Discord.send_occurrence_notification(occurrence, header, config_app_name())
+
+      :telegram ->
+        Telegram.send_occurrence_notification(occurrence, header, config_app_name())
+
+      :test ->
+        # Special case for tests - don't actually send notifications
+        Logger.debug("Test notification for error #{occurrence.error_id}")
+        {:ok, :test_notification_sent}
+
+      _ ->
+        Logger.error("Unknown notification type: #{type}")
+        {:error, :unknown_notification_type}
+    end
+  rescue
+    error ->
+      Logger.error("Failed to send #{type} notification: #{Exception.message(error)}")
+      {:error, error}
+  end
+
+  defp retry_delays do
+    get_config(:retry_delays, @default_retry_delays)
   end
 
   # Get notification types from config, supporting both atom and list formats

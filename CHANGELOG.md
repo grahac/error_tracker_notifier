@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+### Fixed
+- Failed email, Discord and Telegram sends are now retried after 5 seconds, 30 seconds and 2 minutes. Previously a failed send was dropped while still muting repeats of that error. Configure with `retry_delays`.
+- A mailer that raises no longer prevents the other channels from being notified
+- Errors muted in the ErrorTracker dashboard no longer send notifications
+- Long error messages are shortened in the Discord description, which Discord would otherwise reject
+- Discord's "Error ID" field is now sent as a string, as Discord's API specifies
+
+### Changed
+- **Requirement change**: Discord and Telegram requests now use Req instead of HTTPoison. HTTPoison and Hackney are no longer installed by this package. Swoosh will not boot without an API client, so if your app does not depend on Hackney itself, set `config :swoosh, :api_client, Swoosh.ApiClient.Req` (or `false` if your adapter does not need one).
+
 ## 0.3.0 (2026-09-16)
 
 ### Changed

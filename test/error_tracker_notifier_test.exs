@@ -37,10 +37,7 @@ defmodule ErrorTrackerNotifierTest do
     Application.put_env(:error_tracker_notifier, :base_url, "https://example.com")
 
     # Clean start for the GenServer
-    if pid = Process.whereis(ErrorTrackerNotifier) do
-      GenServer.stop(pid)
-      Process.sleep(100)
-    end
+    ErrorTrackerNotifier.TestHelpers.stop_notifier()
 
     # Start the GenServer fresh for each test
     {:ok, test_pid} = ErrorTrackerNotifier.start_link([])
